@@ -1,5 +1,7 @@
 
 import { useState } from 'react'
+import { ethers } from 'ethers'
+import { trustDonateABI } from '../contracts/trustDonateABI'
 import { useLocation, useNavigate } from 'react-router-dom'
 import {
   HeartHandshake,
@@ -19,9 +21,18 @@ function DonationForm() {
 
   const user = JSON.parse(localStorage.getItem('user') || 'null')
 
+  const CONTRACT_ADDRESS = '0xDC10034c2a6E7d7071050c98604eF98f508a7dCF'
+
   const [amount, setAmount] = useState('50000')
   const [customAmount, setCustomAmount] = useState('')
   const [paymentMethod, setPaymentMethod] = useState('qris')
+
+  const [ethAmount, setEthAmount] = useState('0.001')
+  const [walletAddress, setWalletAddress] = useState('')
+  const [isConnecting, setIsConnecting] = useState(false)
+  const [isProcessing, setIsProcessing] = useState(false)
+
+  const [transactionHash, setTransactionHash] = useState('')
 
   const formatRupiah = (value) => {
     return new Intl.NumberFormat('id-ID', {
@@ -34,17 +45,104 @@ function DonationForm() {
   const selectedAmount = amount === 'other'
     ? Number(customAmount)
     : Number(amount)
+  
+  const connectWallet = async () => {
+    try {
+      if (!window.ethereum) {
+        alert('MetaMask belum terpasang.')
+        return
+      }
 
-  const handleSubmit = (event) => {
+      setIsConnecting(true)
+
+      const accounts = await window.ethereum.request({
+        method: 'eth_requestAccounts',
+      })
+
+      const provider = new ethers.BrowserProvider(window.ethereum)
+      const network = await provider.getNetwork()
+
+      if (network.chainId !== 11155111n) {
+        alert('Silakan pilih jaringan Sepolia di MetaMask.')
+        return
+      }
+
+      setWalletAddress(accounts[0])
+    } catch (error) {
+      console.error(error)
+      alert('Gagal menghubungkan MetaMask.')
+    } finally {
+      setIsConnecting(false)
+    }
+  }
+
+  const donateETH = async () => {
+    try {
+      if (!window.ethereum) {
+        alert('MetaMask belum terpasang.')
+        return
+      }
+
+      if (!walletAddress) {
+        alert('Hubungkan MetaMask terlebih dahulu.')
+        return
+      }
+
+      if (!ethAmount || Number(ethAmount) < 0.001) {
+        alert('Minimal donasi adalah 0.001 ETH.')
+        return
+      }
+
+      setIsProcessing(true)
+
+      const provider = new ethers.BrowserProvider(window.ethereum)
+      const network = await provider.getNetwork()
+
+      if (network.chainId !== 11155111n) {
+        alert('Gunakan jaringan Sepolia.')
+        return
+      }
+
+      const signer = await provider.getSigner()
+      const contract = new ethers.Contract(
+        CONTRACT_ADDRESS,
+        trustDonateABI,
+        signer
+      )
+
+      const tx = await contract.donate({
+        value: ethers.parseEther(ethAmount)
+      })
+
+      alert('Transaksi sedang diproses. Tunggu konfirmasi blockchain.')
+
+      const receipt = await tx.wait()
+
+      if (receipt.status === 1) {
+        setTransactionHash(tx.hash)
+        alert('Donasi ETH berhasil!')
+      } else {
+        alert('Transaksi gagal.')
+      }
+
+    } catch (error) {
+      console.error('DONATION ERROR:', error)
+      alert(error.reason || error.message || 'Transaksi donasi gagal.')
+    } finally {
+      setIsProcessing(false)
+    }
+  }
+
+  const handleSubmit = async (event) => {
     event.preventDefault()
 
-    if (!selectedAmount || selectedAmount < 10000) {
-      alert('Minimal donasi adalah Rp10.000')
+    if (paymentMethod === 'eth') {
+      await donateETH()
       return
     }
 
-    if (!paymentMethod) {
-      alert('Silakan pilih metode pembayaran.')
+    if (!selectedAmount || selectedAmount < 10000) {
+      alert('Minimal donasi adalah Rp10.000')
       return
     }
 
@@ -168,7 +266,7 @@ function DonationForm() {
 
               </div>
 
-              {/* NOMINAL */}
+              {/* NOMINAL RUPIAH */}
               <div className="donation-field">
 
                 <label>Nominal Donasi</label>
@@ -219,6 +317,36 @@ function DonationForm() {
                 <small>Minimal donasi Rp10.000</small>
 
               </div>
+
+              {/* NOMINAL ETH */}
+              {paymentMethod === 'eth' && (
+                <div className="donation-field">
+                  <label>Nominal Donasi (ETH)</label>
+                  <input
+                    type="number"
+                    min="0.001"
+                    step="0.001"
+                    value={ethAmount}
+                    onChange={(e) => setEthAmount(e.target.value)}
+                    placeholder="Contoh: 0.001"
+                  />
+                  <small>Minimal donasi 0.001 SepoliaETH</small>
+
+                  <button
+                    type="button"
+                    className="payment-option"
+                    onClick={connectWallet}
+                    disabled={isConnecting}
+                  >
+                    <Wallet size={18} />
+                    {isConnecting
+                      ? 'Menghubungkan...'
+                      : walletAddress
+                        ? `${walletAddress.slice(0, 6)}...${walletAddress.slice(-4)}`
+                        : 'Hubungkan MetaMask'}
+                  </button>
+                </div>
+              )}
 
               {/* METODE PEMBAYARAN */}
               <div className="donation-field">
@@ -275,6 +403,22 @@ function DonationForm() {
                     )}
                   </button>
 
+                  <button
+                    type="button"
+                    className={
+                      paymentMethod === 'eth'
+                        ? 'payment-option selected'
+                        : 'payment-option'
+                    }
+                    onClick={() => setPaymentMethod('eth')}
+                  >
+                    <Wallet size={20} />
+                    <span>ETH (Sepolia)</span>
+                    {paymentMethod === 'eth' && (
+                      <CheckCircle2 size={17} />
+                    )}
+                  </button>
+
                 </div>
 
               </div>
@@ -285,18 +429,36 @@ function DonationForm() {
                 <span>Total Donasi</span>
 
                 <strong>
-                  {formatRupiah(
-                    Number.isFinite(selectedAmount) ? selectedAmount : 0
-                  )}
+                  {paymentMethod === 'eth'
+                    ? `${ethAmount || '0'} ETH`
+                    : formatRupiah(
+                        Number.isFinite(selectedAmount) ? selectedAmount : 0
+                      )}
                 </strong>
 
               </div>
 
+              {transactionHash && (
+                <div className="donation-field">
+                  <strong>Transaksi Berhasil!</strong>
+                  <a
+                    href={`https://sepolia.etherscan.io/tx/${transactionHash}`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                  >
+                    Lihat Transaksi di Etherscan
+                  </a>
+                </div>
+              )}
+
               <button
                 type="submit"
                 className="donation-submit"
+                disabled={paymentMethod === 'eth' && isProcessing}
               >
-                Lanjutkan Donasi
+                {paymentMethod === 'eth' && isProcessing
+                  ? 'Memproses Transaksi...'
+                  : 'Lanjutkan Donasi'}
               </button>
 
               <div className="donation-footer-note">
