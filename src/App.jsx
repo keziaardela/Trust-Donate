@@ -8,6 +8,7 @@ import Register from './pages/Register'
 import Programs from './pages/Programs'
 import DonationForm from './pages/DonationForm'
 import AdminDashboard from './pages/AdminDashboard'
+import DonationFinish from './pages/DonationFinish'
 
 import './App.css'
 
@@ -22,8 +23,8 @@ function App() {
         <Route path="/login" element={<Login />} />
         <Route path="/register" element={<Register />} />
         <Route path="/donation-form" element={<DonationForm />} />
-        <Route path="/admin/dashboard" element={<AdminDashboard />}
-/>
+        <Route path="/admin/dashboard" element={<AdminDashboard />} />
+        <Route path="/donation/finish" element={<DonationFinish />} />
       </Routes>
     </>
   )
