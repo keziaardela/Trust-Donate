@@ -842,3 +842,247 @@
     display: none;
   }
 }
+
+
+/* DISTRIBUTION EVIDENCE */
+
+.admin-evidence {
+  margin-bottom: 20px;
+  background: white;
+  border: 1px solid var(--admin-border);
+  border-radius: 13px;
+  padding: 21px;
+  min-width: 0;
+}
+
+.admin-evidence .admin-panel-heading {
+  margin-bottom: 22px;
+}
+
+.admin-evidence .admin-panel-heading h3 {
+  font-size: 15px;
+  margin: 0 0 6px;
+}
+
+.admin-evidence .admin-panel-heading p {
+  color: var(--admin-muted);
+  font-size: 11px;
+  margin: 0;
+}
+
+/* FORM */
+
+.admin-evidence-form {
+  display: flex;
+  flex-direction: column;
+  gap: 17px;
+  max-width: 100%;
+}
+
+.admin-evidence-field {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.admin-evidence-field label {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--admin-text);
+}
+
+.admin-evidence-field input,
+.admin-evidence-field textarea {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 11px 13px;
+  border: 1px solid var(--admin-border);
+  border-radius: 8px;
+  background: #fff;
+  font-family: inherit;
+  font-size: 12px;
+  color: var(--admin-text);
+  transition: border-color .2s, box-shadow .2s;
+}
+
+.admin-evidence-field input:focus,
+.admin-evidence-field textarea:focus {
+  outline: none;
+  border-color: var(--admin-maroon);
+  box-shadow: 0 0 0 3px var(--admin-maroon-light);
+}
+
+.admin-evidence-field input[type="file"] {
+  padding: 9px;
+  background: #faf9fa;
+  cursor: pointer;
+}
+
+.admin-evidence-field input[type="file"]::file-selector-button {
+  border: none;
+  border-radius: 6px;
+  padding: 8px 11px;
+  margin-right: 10px;
+  background: var(--admin-maroon-light);
+  color: var(--admin-maroon);
+  font-family: inherit;
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.admin-evidence-field textarea {
+  min-height: 90px;
+  resize: vertical;
+}
+
+.admin-evidence-field small {
+  font-size: 10px;
+  color: var(--admin-muted);
+  line-height: 1.5;
+}
+
+.admin-evidence-form .admin-add-button {
+  align-self: flex-start;
+  padding: 11px 16px;
+  font-size: 11px;
+}
+
+.admin-evidence-form .admin-add-button:disabled {
+  opacity: .6;
+  cursor: not-allowed;
+}
+
+.admin-upload-message {
+  margin: 0;
+  padding: 11px 13px;
+  border-radius: 8px;
+  background: var(--admin-maroon-light);
+  color: var(--admin-maroon);
+  font-size: 11px;
+  line-height: 1.6;
+}
+
+/* EVIDENCE LIST */
+
+.admin-evidence-list {
+  margin-top: 30px;
+  padding-top: 22px;
+  border-top: 1px solid var(--admin-border);
+}
+
+.admin-evidence-list h4 {
+  font-size: 13px;
+  margin: 0 0 15px;
+}
+
+.admin-evidence-empty {
+  padding: 22px;
+  text-align: center;
+  color: var(--admin-muted);
+  background: #faf9fa;
+  border: 1px dashed var(--admin-border);
+  border-radius: 9px;
+  font-size: 11px;
+}
+
+.admin-evidence-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 18px;
+  padding: 17px 15px;
+  margin-bottom: 10px;
+  background: #fcfbfc;
+  border: 1px solid var(--admin-border);
+  border-radius: 10px;
+  transition: border-color .2s;
+}
+
+.admin-evidence-item:hover {
+  border-color: #e3c2cb;
+}
+
+.admin-evidence-item > div {
+  min-width: 0;
+  flex: 1;
+}
+
+.admin-evidence-item strong,
+.admin-evidence-item span,
+.admin-evidence-item small {
+  display: block;
+}
+
+.admin-evidence-item strong {
+  font-size: 12px;
+  color: var(--admin-text);
+  margin-bottom: 6px;
+}
+
+.admin-evidence-item span {
+  font-size: 10px;
+  color: var(--admin-muted);
+  margin-bottom: 6px;
+}
+
+.admin-evidence-item p {
+  font-size: 11px;
+  color: #716b73;
+  line-height: 1.6;
+  margin: 7px 0;
+}
+
+.admin-evidence-item small {
+  font-size: 10px;
+  color: #a09aa2;
+  overflow-wrap: anywhere;
+  line-height: 1.6;
+}
+
+.admin-evidence-item a {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 9px 13px;
+  border: 1px solid #ead2d9;
+  border-radius: 7px;
+  background: var(--admin-maroon-light);
+  color: var(--admin-maroon);
+  font-size: 10px;
+  font-weight: 600;
+  text-decoration: none;
+  white-space: nowrap;
+  transition: .2s;
+}
+
+.admin-evidence-item a:hover {
+  background: var(--admin-maroon);
+  color: white;
+  border-color: var(--admin-maroon);
+}
+
+/* RESPONSIVE */
+
+@media (max-width: 700px) {
+  .admin-evidence {
+    padding: 15px;
+  }
+
+  .admin-evidence-item {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 12px;
+    padding: 14px;
+  }
+
+  .admin-evidence-item a {
+    width: 100%;
+    box-sizing: border-box;
+  }
+
+  .admin-evidence-form .admin-add-button {
+    width: 100%;
+    justify-content: center;
+  }
+}
