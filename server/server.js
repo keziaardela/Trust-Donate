@@ -7,6 +7,7 @@ const db = require('./config/database')
 const authRoutes = require('./routes/auth')
 const paymentRoutes = require('./routes/payment')
 const evidenceRoutes = require('./routes/evidence')
+const { checkBlockchainConnection } = require('./config/blockchain')
 
 const app = express()
 app.use((req, res, next) => {
@@ -64,4 +65,5 @@ const PORT = process.env.PORT || 5000
 
 app.listen(PORT, () => {
   console.log(`Server berjalan di http://localhost:${PORT}`)
+  checkBlockchainConnection()
 })
