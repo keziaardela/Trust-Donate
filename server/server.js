@@ -6,6 +6,7 @@ require('dotenv').config()
 const db = require('./config/database')
 const authRoutes = require('./routes/auth')
 const paymentRoutes = require('./routes/payment')
+const evidenceRoutes = require('./routes/evidence')
 
 const app = express()
 app.use((req, res, next) => {
@@ -30,6 +31,9 @@ app.use('/api/auth', authRoutes)
 
 // Route pembayaran Midtrans
 app.use('/api/payment', paymentRoutes)
+
+// Route bukti penyaluran berbasis IPFS
+app.use('/api/evidence', evidenceRoutes)
 
 // Tes backend
 app.get('/api/health', (req, res) => {

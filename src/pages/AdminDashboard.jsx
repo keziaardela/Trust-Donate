@@ -1,3 +1,4 @@
+
 import { useEffect, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 
@@ -30,6 +31,17 @@ function AdminDashboard() {
   const navigate = useNavigate()
   const [sidebarOpen, setSidebarOpen] = useState(false)
 
+  const [evidenceList, setEvidenceList] = useState([])
+  const [uploading, setUploading] = useState(false)
+  const [uploadMessage, setUploadMessage] = useState('')
+
+  const [evidenceForm, setEvidenceForm] = useState({
+    programName: '',
+    title: '',
+    description: '',
+    file: null,
+  })
+
   let user = null
 
   try {
@@ -37,15 +49,97 @@ function AdminDashboard() {
   } catch {
     user = null
   }
-useEffect(() => {
-  if (!user || user.role !== 'admin') {
-    navigate('/')
-  }
-}, [user, navigate])
 
-if (!user || user.role !== 'admin') {
-  return null
-}
+  // Memeriksa hak akses admin
+  useEffect(() => {
+    if (!user || user.role !== 'admin') {
+      navigate('/')
+    }
+  }, [user?.role, navigate])
+
+  // Mengambil daftar bukti penyaluran dari backend
+  useEffect(() => {
+    const fetchEvidence = async () => {
+      try {
+        const response = await fetch('http://localhost:5000/api/evidence')
+        const result = await response.json()
+
+        if (response.ok) {
+          setEvidenceList(result.evidence || [])
+        }
+      } catch (error) {
+        console.error('Gagal mengambil bukti penyaluran:', error)
+      }
+    }
+
+    fetchEvidence()
+  }, [])
+
+  // Mengunggah bukti penyaluran ke IPFS
+  const handleEvidenceUpload = async (event) => {
+    event.preventDefault()
+
+    const formElement = event.currentTarget
+
+    if (!evidenceForm.file) {
+      setUploadMessage('Pilih file bukti terlebih dahulu.')
+      return
+    }
+
+    setUploading(true)
+    setUploadMessage('')
+
+    try {
+      const formData = new FormData()
+
+      formData.append('programName', evidenceForm.programName)
+      formData.append('title', evidenceForm.title)
+      formData.append('description', evidenceForm.description)
+      formData.append('evidence', evidenceForm.file)
+
+      const response = await fetch('http://localhost:5000/api/evidence', {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${localStorage.getItem('token')}`,
+        },
+        body: formData,
+      })
+
+      const result = await response.json()
+
+      if (!response.ok) {
+        throw new Error(result.message || 'Upload bukti gagal.')
+      }
+
+      setUploadMessage('Bukti berhasil diunggah ke IPFS!')
+
+      setEvidenceForm({
+        programName: '',
+        title: '',
+        description: '',
+        file: null,
+      })
+
+      formElement.reset()
+
+      // Memuat ulang daftar dokumentasi setelah upload berhasil
+      const refresh = await fetch('http://localhost:5000/api/evidence')
+      const refreshedData = await refresh.json()
+
+      if (refresh.ok) {
+        setEvidenceList(refreshedData.evidence || [])
+      }
+    } catch (error) {
+      setUploadMessage(error.message)
+    } finally {
+      setUploading(false)
+    }
+  }
+
+  if (!user || user.role !== 'admin') {
+    return null
+  }
+
   const handleLogout = () => {
     localStorage.removeItem('token')
     localStorage.removeItem('user')
@@ -536,6 +630,143 @@ if (!user || user.role !== 'admin') {
           <p className="admin-demo-note">
             *Nominal dan progres merupakan data ilustrasi.
           </p>
+
+        </section>
+
+        {/* DISTRIBUTION EVIDENCE */}
+        <section className="admin-panel admin-evidence" id="laporan-admin">
+
+          <div className="admin-panel-heading">
+            <div>
+              <h3>Laporan Penyaluran</h3>
+              <p>Unggah dan kelola bukti penyaluran bantuan melalui IPFS.</p>
+            </div>
+          </div>
+
+          <form
+            className="admin-evidence-form"
+            onSubmit={handleEvidenceUpload}
+          >
+
+            <div className="admin-evidence-field">
+              <label htmlFor="evidence-program">Program Donasi</label>
+              <input
+                id="evidence-program"
+                type="text"
+                placeholder="Contoh: Bantuan Banjir Aceh"
+                value={evidenceForm.programName}
+                onChange={(e) =>
+                  setEvidenceForm({
+                    ...evidenceForm,
+                    programName: e.target.value,
+                  })
+                }
+                required
+              />
+            </div>
+
+            <div className="admin-evidence-field">
+              <label htmlFor="evidence-title">Judul Bukti</label>
+              <input
+                id="evidence-title"
+                type="text"
+                placeholder="Contoh: Dokumentasi Penyaluran Tahap 1"
+                value={evidenceForm.title}
+                onChange={(e) =>
+                  setEvidenceForm({
+                    ...evidenceForm,
+                    title: e.target.value,
+                  })
+                }
+                required
+              />
+            </div>
+
+            <div className="admin-evidence-field">
+              <label htmlFor="evidence-description">Deskripsi</label>
+              <textarea
+                id="evidence-description"
+                placeholder="Jelaskan kegiatan penyaluran bantuan..."
+                value={evidenceForm.description}
+                onChange={(e) =>
+                  setEvidenceForm({
+                    ...evidenceForm,
+                    description: e.target.value,
+                  })
+                }
+                rows={3}
+              />
+            </div>
+
+            <div className="admin-evidence-field">
+              <label htmlFor="evidence-file">File Bukti</label>
+              <input
+                id="evidence-file"
+                type="file"
+                accept=".jpg,.jpeg,.png,.webp,.pdf"
+                onChange={(e) =>
+                  setEvidenceForm({
+                    ...evidenceForm,
+                    file: e.target.files[0] || null,
+                  })
+                }
+                required
+              />
+              <small>
+                Format JPG, PNG, WEBP, atau PDF. Maksimal 10 MB.
+              </small>
+            </div>
+
+            <button
+              type="submit"
+              className="admin-add-button"
+              disabled={uploading}
+            >
+              <Plus size={17} />
+              {uploading ? 'Mengunggah...' : 'Upload Bukti'}
+            </button>
+
+            {uploadMessage && (
+              <p className="admin-upload-message" role="status">
+                {uploadMessage}
+              </p>
+            )}
+
+          </form>
+
+          <div className="admin-evidence-list">
+            <h4>Dokumentasi Penyaluran</h4>
+
+            {evidenceList.length === 0 ? (
+              <p className="admin-evidence-empty">
+                Belum ada bukti penyaluran yang diunggah.
+              </p>
+            ) : (
+              evidenceList.map((item) => (
+                <article
+                  className="admin-evidence-item"
+                  key={item.evidence_id}
+                >
+                  <div>
+                    <strong>{item.title}</strong>
+                    <span>{item.program_name}</span>
+                    {item.description && (
+                      <p>{item.description}</p>
+                    )}
+                    <small>CID: {item.ipfs_cid}</small>
+                  </div>
+
+                  <a
+                    href={item.gateway_url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                  >
+                    Lihat Bukti ↗
+                  </a>
+                </article>
+              ))
+            )}
+          </div>
 
         </section>
 
