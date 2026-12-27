@@ -2,7 +2,7 @@
 const express = require('express')
 const router = express.Router()
 const midtransClient = require('midtrans-client')
-const { contract } = require('../config/blockchain')
+const { contract, provider } = require('../config/blockchain')
 const { id } = require('ethers')
 
 // Konfigurasi Midtrans Sandbox
@@ -16,6 +16,40 @@ const core = new midtransClient.CoreApi({
   serverKey: process.env.MIDTRANS_SERVER_KEY,
   clientKey: process.env.MIDTRANS_CLIENT_KEY,
 })
+
+// Mencari event donasi dengan rentang blok bertahap
+async function findDonationEvent(orderId) {
+  const latestBlock = await provider.getBlockNumber()
+  const filter = contract.filters.FiatDonationRecorded()
+  const chunkSize = 49999
+
+  for (
+    let fromBlock = 0;
+    fromBlock <= latestBlock;
+    fromBlock += chunkSize + 1
+  ) {
+    const toBlock = Math.min(
+      fromBlock + chunkSize,
+      latestBlock
+    )
+
+    const events = await contract.queryFilter(
+      filter,
+      fromBlock,
+      toBlock
+    )
+
+    const existingEvent = events.find(
+      (event) => event.args.orderId === orderId
+    )
+
+    if (existingEvent) {
+      return existingEvent
+    }
+  }
+
+  return null
+}
 
 // Membuat transaksi pembayaran
 router.post('/create-transaction', async (req, res) => {
@@ -80,7 +114,6 @@ router.post('/create-transaction', async (req, res) => {
 router.get('/status/:orderId', async (req, res) => {
   try {
     const { orderId } = req.params
-
     const transaction = await core.transaction.status(orderId)
 
     res.json({
@@ -94,17 +127,17 @@ router.get('/status/:orderId', async (req, res) => {
 
     res.status(500).json({
       message: 'Gagal mengecek status pembayaran.',
+      error: error.message,
     })
   }
 })
-
 
 // Verifikasi pembayaran dan catat donasi ke blockchain
 router.post('/verify-and-record/:orderId', async (req, res) => {
   try {
     const { orderId } = req.params
 
-    // 1. Verifikasi status pembayaran langsung ke Midtrans
+    // 1. Verifikasi pembayaran langsung ke Midtrans
     const transaction = await core.transaction.status(orderId)
 
     if (transaction.transaction_status !== 'settlement') {
@@ -115,7 +148,7 @@ router.post('/verify-and-record/:orderId', async (req, res) => {
       })
     }
 
-    // 2. Ambil nominal dan metode pembayaran dari Midtrans
+    // 2. Ambil nominal dan metode pembayaran
     const amount = Math.round(Number(transaction.gross_amount))
     const paymentMethod = transaction.payment_type
 
@@ -125,26 +158,21 @@ router.post('/verify-and-record/:orderId', async (req, res) => {
       })
     }
 
-    // 3. Cek apakah donasi sudah pernah dicatat
+    // 3. Periksa apakah donasi sudah tercatat
     const orderHash = id(orderId)
     const alreadyRecorded = await contract.recordedOrders(orderHash)
 
     if (alreadyRecorded) {
-    const events = await contract.queryFilter(
-        contract.filters.FiatDonationRecorded(),
-        0,
-        'latest'
-    )
+      // Cari event tanpa melewati batas RPC
+      const existingEvent = await findDonationEvent(orderId)
 
-    const existingEvent = events.find(
-        (event) => event.args.orderId === orderId
-    )
+      if (!existingEvent) {
+        throw new Error(
+          'Donasi sudah tercatat, tetapi event tidak ditemukan. Periksa alamat kontrak dan riwayat transaksinya.'
+        )
+      }
 
-    if (!existingEvent) {
-        throw new Error('Data transaksi blockchain tidak ditemukan.')
-    }
-
-    return res.json({
+      return res.json({
         message: 'Donasi ini sudah tercatat di blockchain.',
         order_id: orderId,
         amount,
@@ -152,25 +180,29 @@ router.post('/verify-and-record/:orderId', async (req, res) => {
         transaction_status: transaction.transaction_status,
         already_recorded: true,
         blockchain: {
-        transaction_hash: existingEvent.transactionHash,
-        block_number: existingEvent.blockNumber,
-        contract_address: await contract.getAddress(),
-        network: 'Sepolia',
+          transaction_hash: existingEvent.transactionHash,
+          block_number: existingEvent.blockNumber,
+          contract_address: await contract.getAddress(),
+          network: 'Sepolia',
         },
-    })
+      })
     }
 
-    // 4. Catat donasi ke smart contract menggunakan Account 3
+    // 4. Catat donasi ke smart contract
     const blockchainTx = await contract.recordFiatDonation(
       orderId,
       amount,
       paymentMethod
     )
 
-    // 5. Tunggu transaksi blockchain dikonfirmasi
+    // 5. Tunggu konfirmasi blockchain
     const receipt = await blockchainTx.wait()
 
-    res.json({
+    if (!receipt || receipt.status !== 1) {
+      throw new Error('Transaksi blockchain gagal dikonfirmasi.')
+    }
+
+    return res.json({
       message: 'Pembayaran berhasil dan donasi tercatat di blockchain.',
       order_id: orderId,
       amount,
@@ -186,8 +218,39 @@ router.post('/verify-and-record/:orderId', async (req, res) => {
   } catch (error) {
     console.error('VERIFY AND RECORD ERROR:', error)
 
-    res.status(500).json({
+    return res.status(500).json({
       message: 'Gagal memverifikasi atau mencatat donasi ke blockchain.',
+      error: error.message,
+    })
+  }
+})
+
+// Mengambil receipt transaksi blockchain yang sudah ada
+router.get('/transaction-receipt/:txHash', async (req, res) => {
+  try {
+    const { txHash } = req.params
+
+    const receipt = await provider.getTransactionReceipt(txHash)
+
+    if (!receipt) {
+      return res.status(404).json({
+        message: 'Receipt transaksi tidak ditemukan.',
+      })
+    }
+
+    return res.json({
+      message: 'Receipt transaksi blockchain berhasil diambil.',
+      transaction_hash: receipt.hash,
+      status: receipt.status === 1 ? 'Success' : 'Failed',
+      block_number: receipt.blockNumber,
+      contract_address: receipt.to,
+      network: 'Sepolia',
+    })
+  } catch (error) {
+    console.error('GET TRANSACTION RECEIPT ERROR:', error)
+
+    return res.status(500).json({
+      message: 'Gagal mengambil receipt transaksi.',
       error: error.message,
     })
   }
